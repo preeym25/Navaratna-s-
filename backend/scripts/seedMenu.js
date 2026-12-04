@@ -106,7 +106,9 @@ const initialDishes = [
 
 export const seedMenu = async (force = false) => {
   try {
-    await connectDB();
+    if (mongoose.connection.readyState !== 1) {
+      await connectDB();
+    }
 
     const count = await Menu.countDocuments();
     if (count > 0 && !force) {
