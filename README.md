@@ -2,22 +2,35 @@
 
 A full-stack restaurant food-ordering application built for royal Indian dining, celebrating the sacred nine jewel flavors with farm-fresh ingredients, slow-cooked culinary craft, and an authoritative Node.js/Express/MongoDB backend.
 
+## 🌐 Live Deployment
+
+- **Frontend (Render Static Site):** https://navaratnas-frontend.onrender.com
+- **Backend API (Render Web Service):** https://navaratnas-backend.onrender.com
+- **API Health Check:** https://navaratnas-backend.onrender.com/api/health
+- **Database:** MongoDB Atlas (`restaurantDB`)
+
+> **Note:** Hosted on Render's free tier—initial requests after a period of inactivity may take 30–50 seconds while the backend instance wakes up.
+
 ---
 
 ## 🏛️ Project Architecture & Folder Structure
 
 ```text
 Navaratna's/
+├── .github/
+│   └── workflows/
+│       └── ci-cd.yml             # GitHub Actions CI (lint, build, seed, API tests) & Render CD
 ├── .env.example                  # Root environment configuration template
 ├── .gitignore                    # Protection for node_modules and .env files
+├── render.yaml                   # Render Blueprint for backend Web Service & frontend Static Site
 ├── README.md                     # Master documentation & setup guide
 ├── backend/                      # Node.js + Express + MongoDB Backend API
 │   ├── .env.example              # Backend environment template
-│   ├── .env                      # Local server configuration (PORT, MONGO_URI)
+│   ├── .env                      # Local server configuration (untracked, PORT, MONGO_URI)
 │   ├── package.json              # Express, Mongoose, dotenv, cors, nodemon
 │   ├── server.js                 # Express server bootstrap, CORS & route mounting
 │   ├── config/
-│   │   └── db.js                 # Mongoose connection to mongodb://127.0.0.1:27017/restaurantDB
+│   │   └── db.js                 # Mongoose connection via MONGO_URI (Atlas / local fallback)
 │   ├── models/
 │   │   ├── Menu.js               # Menu schema with text indexes & virtuals
 │   │   ├── Customer.js           # Customer schema with phone validation & indexes
@@ -45,13 +58,14 @@ Navaratna's/
     │   └── favicon.svg           # Custom Navaratna's jewel emblem favicon
     └── src/
         ├── main.jsx              # Application bootstrap & BrowserRouter wrapper
-        ├── App.jsx               # Routes, CartProvider, CartDrawer & layout
+        ├── App.jsx               # Routes, ThemeProvider, CartProvider, CartDrawer & layout
         ├── index.css             # Design tokens (warm cream, burnt orange, typography)
         ├── App.css               # Component layout styles & responsive rules
         ├── services/
         │   └── api.js            # Central Axios service communicating with backend
         ├── context/
-        │   └── CartContext.jsx   # Multi-item cart management & quantity controls
+        │   ├── CartContext.jsx   # Multi-item cart management & quantity controls
+        │   └── ThemeContext.jsx  # Light/dark theme state and persistence
         ├── data/
         │   └── sampleMenu.js     # Royal sample dishes with offline fallback
         ├── components/
@@ -64,7 +78,8 @@ Navaratna's/
         │   ├── WorkingHours.jsx  # Standalone component with live operational status
         │   ├── CartDrawer.jsx    # Slide-out cart with quantity steppers & totals
         │   ├── OrderForm.jsx     # Checkout form connected to POST /api/orders
-        │   └── OrderReceiptModal.jsx # Order receipt modal with live backend order details
+        │   ├── OrderReceiptModal.jsx # Order receipt modal with live backend order details
+        │   └── ThemeToggle.jsx   # Theme switcher control
         └── pages/
             ├── HomePage.jsx      # Landing page integrating all sections
             ├── AboutPage.jsx     # In-depth story & working hours
@@ -203,6 +218,34 @@ npm install
 npm run dev
 ```
 Frontend will be running at `http://localhost:5173/`.
+
+---
+
+## ☁️ Cloud Deployment & CI/CD Pipeline
+
+### 1. MongoDB Atlas Setup
+- Create a cluster in **MongoDB Atlas** and configure a database user with read/write access.
+- Under **Network Access**, allow `0.0.0.0/0` so Render's dynamic IPs can connect.
+- Set `MONGO_URI` with the `restaurantDB` database name included:
+  ```env
+  mongodb+srv://<username>:<password>@<cluster-url>/restaurantDB?retryWrites=true&w=majority
+  ```
+- On startup, `backend/server.js` automatically seeds the 8 initial menu items if the `menu` collection is empty.
+
+### 2. Render Blueprint (`render.yaml`)
+The repository includes a root [`render.yaml`](./render.yaml) Blueprint defining two services with `autoDeploy: false` (deployments are gated by CI):
+- **`navaratnas-backend`** (Node Web Service, `rootDir: backend`, health check at `/api/health`)
+  - Environment variables: `NODE_ENV=production`, `MONGO_URI`, `CLIENT_ORIGIN=https://navaratnas-frontend.onrender.com`
+- **`navaratnas-frontend`** (Static Site, `rootDir: frontend`, publish directory `dist`, SPA rewrite `/*` → `/index.html`)
+  - Environment variables: `VITE_API_BASE_URL=https://navaratnas-backend.onrender.com/api`, `VITE_RESTAURANT_NAME="Navaratna's"`
+
+### 3. GitHub Actions CI/CD (`.github/workflows/ci-cd.yml`)
+Every push and pull request targeting `main` runs the automated pipeline:
+1. **`frontend-ci`**: Installs dependencies (`npm ci`), runs `oxlint` (`npm run lint`), and verifies the production Vite bundle (`npm run build`).
+2. **`backend-ci`**: Spins up a `mongo:7` service container, seeds `restaurantDB` (`npm run seed`), boots the Express server, waits for `/api/health`, and executes all 20 API checks (`npm run test:api`).
+3. **`deploy`**: Runs on pushes to `main` after both CI jobs pass and triggers Render deployments via repository secrets:
+   - `RENDER_BACKEND_DEPLOY_HOOK`
+   - `RENDER_FRONTEND_DEPLOY_HOOK`
 
 ---
 
